@@ -1,7 +1,7 @@
 package edu.commonwealthu.scanner;
 
 /**
- * Token arrays
+ * Token class for array
  *
  * @author Mikiah Kline
  */

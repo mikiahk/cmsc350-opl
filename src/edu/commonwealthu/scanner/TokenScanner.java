@@ -55,6 +55,7 @@ public class TokenScanner {
             return;
         }
 
+        // tokenize symbols
         switch(c){
             case '=', '!', '<', '>' -> operator(c);
             case '(', ')', '[', ']', '{', '}', ',' -> punctuation(c);

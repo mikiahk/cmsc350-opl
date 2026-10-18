@@ -3,7 +3,7 @@ package edu.commonwealthu.scanner;
 import java.util.List;
 
 /**
- * contract
+ * Crude testing class for scanner
  *
  * @author Mikiah Kline
  */
