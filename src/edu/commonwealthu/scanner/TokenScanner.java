@@ -155,6 +155,7 @@ public class TokenScanner {
             case "len" -> TokenType.LEN;
             case "rand" -> TokenType.RAND;
             case "if" -> TokenType.IF;
+            case "else" -> TokenType.ELSE;
             case "for" -> TokenType.FOR;
             case "while" -> TokenType.WHILE;
 

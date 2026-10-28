@@ -33,6 +33,7 @@ public enum TokenType {
 
     // Control Structures
     IF,
+    ELSE,
     FOR,
     WHILE,
 
