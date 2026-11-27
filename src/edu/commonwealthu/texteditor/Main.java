@@ -1,5 +1,6 @@
 package edu.commonwealthu.texteditor;
 
+import edu.commonwealthu.parser.Parser;
 import edu.commonwealthu.scanner.Token;
 import edu.commonwealthu.scanner.TokenScanner;
 import edu.commonwealthu.scanner.TokenType;
@@ -15,6 +16,8 @@ import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import javafx.scene.control.TextArea;
 
+import java.awt.event.ActionEvent;
+import java.text.ParseException;
 import java.util.List;
 
 public class Main extends Application {
@@ -156,12 +159,22 @@ public class Main extends Application {
     private Menu createRunMenu(TextArea textArea, TextArea terminal) {
         Menu runMenu = new Menu("Run");
 
-        MenuItem runItem = new MenuItem("Compile");
+        MenuItem compileItem = new MenuItem("Compile");
+        MenuItem parseItem = new MenuItem("Parse");
 
-        runItem.setAccelerator(new KeyCodeCombination(KeyCode.R, KeyCombination.CONTROL_DOWN));
-        runItem.setOnAction(ActionEvent -> compile(textArea, terminal));
+        compileItem.setAccelerator(new KeyCodeCombination(KeyCode.R, KeyCombination.CONTROL_DOWN));
+        compileItem.setOnAction(ActionEvent -> compile(textArea, terminal));
 
-        runMenu.getItems().add(runItem);
+        parseItem.setAccelerator(new KeyCodeCombination(KeyCode.P, KeyCombination.CONTROL_DOWN));
+        parseItem.setOnAction(ActionEvent -> {
+            try {
+                parse(textArea, terminal);
+            } catch (ParseException e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        runMenu.getItems().addAll(compileItem, parseItem);
 
         return runMenu;
     }
@@ -175,6 +188,11 @@ public class Main extends Application {
                 tape += t;
         }
         terminal.setText(tape.substring(0, tape.length()-1) + "]"); // remove trailing space and end tape
+    }
+
+    private void parse(TextArea textArea, TextArea terminal) throws ParseException {
+        Parser parser = new Parser(new TokenScanner(textArea.getText()).scanTokens());
+        terminal.setText(parser.parse());
     }
 
     // Zooms the text area in
