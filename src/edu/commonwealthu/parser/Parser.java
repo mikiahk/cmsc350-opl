@@ -1,4 +1,5 @@
 package edu.commonwealthu.parser;
+
 import edu.commonwealthu.scanner.Token;
 import edu.commonwealthu.scanner.TokenType;
 
@@ -9,30 +10,26 @@ public class Parser {
 
     private final List<Token> tokens;
     private int position;
-    private int linePosition;
-
-    private TokenType currToken;
+    private ParseTreeNode parseTree;
 
     public Parser(List<Token> tokens) {
         this.tokens = tokens;
         this.position = 0;
-        this.linePosition = 1;
+        this.parseTree = null;
     }
-
-    // -------------------------
-    // Parser Navigation
-    // -------------------------
 
     private Token peek() {
         return tokens.get(position);
     }
 
     private Token advance() {
+        Token token = peek();
+
         if (!isAtEnd()) {
             position++;
         }
 
-        return tokens.get(position - 1);
+        return token;
     }
 
     private boolean isAtEnd() {
@@ -50,14 +47,22 @@ public class Parser {
 
         throw new ParseException(
                 "Unexpected token: " + peek(),
-                linePosition
+                peek().getLine()
         );
     }
 
-    private boolean matchAny(TokenType... types) {
+    private void addToken(ParseTreeNode parent, TokenType type)
+            throws ParseException {
+
+        Token token = match(type);
+        parent.addChild(new ParseTreeNode(token.toString()));
+    }
+
+    private boolean matchAny(ParseTreeNode parent, TokenType... types) {
         for (TokenType type : types) {
             if (check(type)) {
-                advance();
+                Token token = advance();
+                parent.addChild(new ParseTreeNode(token.toString()));
                 return true;
             }
         }
@@ -65,201 +70,353 @@ public class Parser {
         return false;
     }
 
+    private ParseTreeNode emptyNode() {
+        return new ParseTreeNode("ε");
+    }
+
     public String parse() {
         try {
-            parseStmtList();
-            match(TokenType.EOF);
+            if (tokens == null || tokens.isEmpty()) {
+                throw new ParseException("Empty token list", 1);
+            }
+
+            position = 0;
+            parseTree = null;
+
+            for (int i = 0; i < tokens.size() - 1; i++) {
+                if (tokens.get(i).getType() == TokenType.EOF) {
+                    throw new ParseException(
+                            "Unexpected EOF",
+                            tokens.get(i).getLine()
+                    );
+                }
+            }
+
+            if (tokens.get(tokens.size() - 1).getType() != TokenType.EOF) {
+                throw new ParseException(
+                        "Missing EOF token",
+                        tokens.get(tokens.size() - 1).getLine()
+                );
+            }
+
+            ParseTreeNode root = new ParseTreeNode("P");
+
+            root.addChild(parseStmtList());
+            addToken(root, TokenType.EOF);
+
+            parseTree = root;
+
             return "File Parsed Successfully";
+
         } catch (ParseException e) {
-            return "Parse Error: " + e.getMessage();
+            return "Parse Error on line " + e.getErrorOffset()
+                    + ": " + e.getMessage();
         }
     }
 
-    private void parseStmtList() throws ParseException {
-        while (!check(TokenType.EOF) &&
-                !check(TokenType.RBRACE)) {
-            parseStmt();
-        }
+    public ParseTreeNode getParseTree() {
+        return parseTree;
     }
 
-    private void parseStmt() throws ParseException {
-        currToken = peek().getType();
-
-        switch (currToken) {
-            case MAT, INT, FLOAT, BOOL, CMPLX ->
-                    parseDecl();
-
-            case ID ->
-                    parseAssignment();
-
-            case IF ->
-                    parseIfStmt();
-
-            case WHILE ->
-                    parseWhileStmt();
-
-            case FOR ->
-                    parseForStmt();
-
-            case LBRACE ->
-                    parseBlock();
-
-            default ->
-                    throw new ParseException(
-                            "Invalid statement: " + peek(),
-                            linePosition
-                    );
+    public String getParseTreeString() {
+        if (parseTree == null) {
+            return "No parse tree available";
         }
+
+        return parseTree.toString();
     }
 
-    private void parseDecl() throws ParseException {
+    private ParseTreeNode parseStmtList() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("STMT_LIST");
+
+        if (check(TokenType.EOF) || check(TokenType.RBRACE)) {
+            node.addChild(emptyNode());
+        } else {
+            node.addChild(parseStmt());
+            node.addChild(parseStmtList());
+        }
+
+        return node;
+    }
+
+    private ParseTreeNode parseStmt() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("STMT");
+
         switch (peek().getType()) {
-            case MAT -> {
-                advance();
-                match(TokenType.ID);
-                parseMatTail();
-            }
+            case MAT:
+            case INT:
+            case FLOAT:
+            case BOOL:
+            case CMPLX:
+                node.addChild(parseDecl());
+                break;
 
-            case INT -> {
-                advance();
-                match(TokenType.ID);
-                parseIntTail();
-            }
+            case ID:
+                node.addChild(parseAssignment());
+                break;
 
-            case FLOAT -> {
-                advance();
-                match(TokenType.ID);
-                parseFloatTail();
-            }
+            case IF:
+                node.addChild(parseIfStmt());
+                break;
 
-            case BOOL -> {
-                advance();
-                match(TokenType.ID);
-                parseBoolTail();
-            }
+            case WHILE:
+                node.addChild(parseWhileStmt());
+                break;
 
-            case CMPLX -> {
-                advance();
-                match(TokenType.ID);
-                parseComplexTail();
-            }
+            case FOR:
+                node.addChild(parseForStmt());
+                break;
 
-            default ->
-                    throw new ParseException(
-                            "Missing declaration",
-                            linePosition
-                    );
+            case LBRACE:
+                node.addChild(parseBlock());
+                break;
+
+            default:
+                throw new ParseException(
+                        "Invalid statement: " + peek(),
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseMatTail() throws ParseException {
-        if (matchAny(TokenType.ASSIGN)) {
-            parseMatInit();
+    private ParseTreeNode parseDecl() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("DECL");
+
+        switch (peek().getType()) {
+            case MAT:
+                addToken(node, TokenType.MAT);
+                addToken(node, TokenType.ID);
+                node.addChild(parseMatTail());
+                break;
+
+            case INT:
+                addToken(node, TokenType.INT);
+                addToken(node, TokenType.ID);
+                node.addChild(parseIntTail());
+                break;
+
+            case FLOAT:
+                addToken(node, TokenType.FLOAT);
+                addToken(node, TokenType.ID);
+                node.addChild(parseFloatTail());
+                break;
+
+            case BOOL:
+                addToken(node, TokenType.BOOL);
+                addToken(node, TokenType.ID);
+                node.addChild(parseBoolTail());
+                break;
+
+            case CMPLX:
+                addToken(node, TokenType.CMPLX);
+                addToken(node, TokenType.ID);
+                node.addChild(parseComplexTail());
+                break;
+
+            default:
+                throw new ParseException(
+                        "Missing declaration",
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseIntTail() throws ParseException {
-        if (matchAny(TokenType.ASSIGN)) {
-            parseIntInit();
+    private ParseTreeNode parseMatTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("MAT_TAIL");
+
+        if (check(TokenType.ASSIGN)) {
+            addToken(node, TokenType.ASSIGN);
+            node.addChild(parseMatInit());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseFloatTail() throws ParseException {
-        if (matchAny(TokenType.ASSIGN)) {
-            parseFloatInit();
+    private ParseTreeNode parseIntTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("INT_TAIL");
+
+        if (check(TokenType.ASSIGN)) {
+            addToken(node, TokenType.ASSIGN);
+            node.addChild(parseIntInit());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseBoolTail() throws ParseException {
-        if (matchAny(TokenType.ASSIGN)) {
-            parseBoolInit();
+    private ParseTreeNode parseFloatTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("FLOAT_TAIL");
+
+        if (check(TokenType.ASSIGN)) {
+            addToken(node, TokenType.ASSIGN);
+            node.addChild(parseFloatInit());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseComplexTail() throws ParseException {
-        if (matchAny(TokenType.ASSIGN)) {
-            parseComplexInit();
+    private ParseTreeNode parseBoolTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("BOOL_TAIL");
+
+        if (check(TokenType.ASSIGN)) {
+            addToken(node, TokenType.ASSIGN);
+            node.addChild(parseBoolInit());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseMatInit() throws ParseException {
+    private ParseTreeNode parseComplexTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("COMPLEX_TAIL");
+
+        if (check(TokenType.ASSIGN)) {
+            addToken(node, TokenType.ASSIGN);
+            node.addChild(parseComplexInit());
+        } else {
+            node.addChild(emptyNode());
+        }
+
+        return node;
+    }
+
+    private ParseTreeNode parseMatInit() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("MAT_INIT");
+
         if (check(TokenType.LBRACKET)) {
-            parseMatrix();
+            node.addChild(parseMatrix());
         } else {
-            parseMatFunc();
+            node.addChild(parseMatFunc());
         }
+
+        return node;
     }
 
-    private void parseIntInit() throws ParseException {
+    private ParseTreeNode parseIntInit() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("INT_INIT");
+
         if (check(TokenType.INTEGER)) {
-            advance();
+            addToken(node, TokenType.INTEGER);
         } else {
-            parseIntFunc();
+            node.addChild(parseIntFunc());
         }
+
+        return node;
     }
 
-    private void parseFloatInit() throws ParseException {
+    private ParseTreeNode parseFloatInit() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("FLOAT_INIT");
+
         if (matchAny(
+                node,
                 TokenType.INTEGER,
                 TokenType.FLOATING_POINT)) {
-            return;
+            return node;
         }
 
-        parseFloatFunc();
+        node.addChild(parseFloatFunc());
+
+        return node;
     }
 
-    private void parseBoolInit() throws ParseException {
-        if (!matchAny(TokenType.TRUE, TokenType.FALSE)) {
+    private ParseTreeNode parseBoolInit() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("BOOL_INIT");
+
+        if (!matchAny(node, TokenType.TRUE, TokenType.FALSE)) {
             throw new ParseException(
                     "Expected boolean value",
-                    linePosition
+                    peek().getLine()
             );
         }
+
+        return node;
     }
 
-    private void parseComplexInit() throws ParseException {
-        match(TokenType.LPAREN);
-        match(TokenType.INTEGER);
-        match(TokenType.COMMA);
-        match(TokenType.INTEGER);
-        match(TokenType.RPAREN);
+    private ParseTreeNode parseComplexInit() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("CMPLX_INIT");
+
+        addToken(node, TokenType.LPAREN);
+        addToken(node, TokenType.INTEGER);
+        addToken(node, TokenType.COMMA);
+        addToken(node, TokenType.INTEGER);
+        addToken(node, TokenType.RPAREN);
+
+        return node;
     }
 
-    private void parseAssignment() throws ParseException {
-        match(TokenType.ID);
-        match(TokenType.ASSIGN);
-        parseExpr();
+    private ParseTreeNode parseAssignment() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ASSIGNMENT");
+
+        addToken(node, TokenType.ID);
+        addToken(node, TokenType.ASSIGN);
+        node.addChild(parseExpr());
+
+        return node;
     }
 
-    private void parseExpr() throws ParseException {
-        if (matchAny(TokenType.TRUE, TokenType.FALSE)) {
-            return;
+    private ParseTreeNode parseExpr() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("EXPR");
+
+        if (matchAny(node, TokenType.TRUE, TokenType.FALSE)) {
+            return node;
         }
 
-        parseArithExpr();
+        node.addChild(parseArithExpr());
+        node.addChild(parseExprTail());
+
+        return node;
+    }
+
+    private ParseTreeNode parseExprTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("EXPR_TAIL");
 
         if (isRelOp(peek().getType())) {
-            parseRelOp();
-            parseArithExpr();
-        }
-    }
-
-    private void parseBoolExpr() throws ParseException {
-        if (matchAny(TokenType.TRUE, TokenType.FALSE)) {
-            return;
+            node.addChild(parseRelOp());
+            node.addChild(parseArithExpr());
+        } else {
+            node.addChild(emptyNode());
         }
 
-        parseRelExpr();
+        return node;
     }
 
-    private void parseRelExpr() throws ParseException {
-        parseArithExpr();
-        parseRelOp();
-        parseArithExpr();
+    private ParseTreeNode parseBoolExpr() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("BOOL_EXPR");
+
+        if (matchAny(node, TokenType.TRUE, TokenType.FALSE)) {
+            return node;
+        }
+
+        node.addChild(parseRelExpr());
+
+        return node;
     }
 
-    private void parseRelOp() throws ParseException {
+    private ParseTreeNode parseRelExpr() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("REL_EXPR");
+
+        node.addChild(parseArithExpr());
+        node.addChild(parseRelOp());
+        node.addChild(parseArithExpr());
+
+        return node;
+    }
+
+    private ParseTreeNode parseRelOp() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("REL_OP");
+
         if (!matchAny(
+                node,
                 TokenType.EQUAL_EQUAL,
                 TokenType.NOT_EQUAL,
                 TokenType.GREATER,
@@ -269,252 +426,421 @@ public class Parser {
 
             throw new ParseException(
                     "Expected relational operator",
-                    linePosition
+                    peek().getLine()
             );
         }
+
+        return node;
     }
 
     private boolean isRelOp(TokenType type) {
-        return switch (type) {
-            case EQUAL_EQUAL, NOT_EQUAL, GREATER, LESS,
-                 GREATER_EQUAL, LESS_EQUAL -> true;
-            default -> false;
-        };
-    }
-
-    private void parseArithExpr() throws ParseException {
-        parseTerm();
-
-        while (matchAny(TokenType.PLUS, TokenType.MINUS)) {
-            parseTerm();
+        if (type == TokenType.EQUAL_EQUAL ||
+                type == TokenType.NOT_EQUAL ||
+                type == TokenType.GREATER ||
+                type == TokenType.LESS ||
+                type == TokenType.GREATER_EQUAL ||
+                type == TokenType.LESS_EQUAL) {
+            return true;
         }
+
+        return false;
     }
 
-    private void parseTerm() throws ParseException {
-        parseFactor();
+    private ParseTreeNode parseArithExpr() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ARITH_EXPR");
 
-        while (matchAny(
-                TokenType.MULTIPLY,
-                TokenType.DIVIDE)) {
-            parseFactor();
+        node.addChild(parseTerm());
+        node.addChild(parseArithTail());
+
+        return node;
+    }
+
+    private ParseTreeNode parseArithTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ARITH_TAIL");
+
+        if (matchAny(node, TokenType.PLUS, TokenType.MINUS)) {
+            node.addChild(parseTerm());
+            node.addChild(parseArithTail());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseFactor() throws ParseException {
+    private ParseTreeNode parseTerm() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("TERM");
+
+        node.addChild(parseFactor());
+        node.addChild(parseTermTail());
+
+        return node;
+    }
+
+    private ParseTreeNode parseTermTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("TERM_TAIL");
+
+        if (matchAny(node, TokenType.MULTIPLY, TokenType.DIVIDE)) {
+            node.addChild(parseFactor());
+            node.addChild(parseTermTail());
+        } else {
+            node.addChild(emptyNode());
+        }
+
+        return node;
+    }
+
+    private ParseTreeNode parseFactor() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("FACTOR");
+
         switch (peek().getType()) {
-            case ID, INTEGER, FLOATING_POINT ->
-                    advance();
+            case ID:
+                addToken(node, TokenType.ID);
+                break;
 
-            case DET, LEN, SQRT, TRANS, INV, RAND ->
-                    parseFuncCall();
+            case INTEGER:
+                addToken(node, TokenType.INTEGER);
+                break;
 
-            case LPAREN -> {
-                advance();
-                parseArithExpr();
-                match(TokenType.RPAREN);
-            }
+            case FLOATING_POINT:
+                addToken(node, TokenType.FLOATING_POINT);
+                break;
 
-            case MINUS -> {
-                advance();
-                parseFactor();
-            }
+            case DET:
+            case LEN:
+            case SQRT:
+            case TRANS:
+            case INV:
+            case RAND:
+                node.addChild(parseFuncCall());
+                break;
 
-            default ->
-                    throw new ParseException(
-                            "Invalid factor",
-                            linePosition
-                    );
+            case LPAREN:
+                addToken(node, TokenType.LPAREN);
+                node.addChild(parseArithExpr());
+                addToken(node, TokenType.RPAREN);
+                break;
+
+            case MINUS:
+                addToken(node, TokenType.MINUS);
+                node.addChild(parseFactor());
+                break;
+
+            default:
+                throw new ParseException(
+                        "Invalid factor",
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseMatrix() throws ParseException {
-        match(TokenType.LBRACKET);
-        parseRow();
-        parseRowList();
-        match(TokenType.RBRACKET);
+    private ParseTreeNode parseMatrix() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("MATRIX");
+
+        addToken(node, TokenType.LBRACKET);
+        node.addChild(parseRow());
+        node.addChild(parseRowList());
+        addToken(node, TokenType.RBRACKET);
+
+        return node;
     }
 
-    private void parseRowList() throws ParseException {
-        while (matchAny(TokenType.COMMA)) {
-            parseRow();
+    private ParseTreeNode parseRowList() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ROW_LIST");
+
+        if (check(TokenType.COMMA)) {
+            addToken(node, TokenType.COMMA);
+            node.addChild(parseRow());
+            node.addChild(parseRowList());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseRow() throws ParseException {
-        parseElement();
+    private ParseTreeNode parseRow() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ROW");
 
-        while (check(TokenType.INTEGER) ||
+        node.addChild(parseElement());
+        node.addChild(parseRowTail());
+
+        return node;
+    }
+
+    private ParseTreeNode parseRowTail() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ROW_TAIL");
+
+        if (check(TokenType.INTEGER) ||
                 check(TokenType.FLOATING_POINT)) {
-            parseElement();
+            node.addChild(parseElement());
+            node.addChild(parseRowTail());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseElement() throws ParseException {
+    private ParseTreeNode parseElement() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ELEMENT");
+
         if (!matchAny(
+                node,
                 TokenType.INTEGER,
                 TokenType.FLOATING_POINT)) {
 
             throw new ParseException(
                     "Expected matrix element",
-                    linePosition
+                    peek().getLine()
             );
         }
+
+        return node;
     }
 
-    private void parseFuncCall() throws ParseException {
+    private ParseTreeNode parseFuncCall() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("FUNC_CALL");
+
         switch (peek().getType()) {
-            case TRANS, INV, RAND ->
-                    parseMatFunc();
+            case TRANS:
+            case INV:
+            case RAND:
+                node.addChild(parseMatFunc());
+                break;
 
-            case DET, LEN ->
-                    parseIntFunc();
+            case DET:
+            case LEN:
+                node.addChild(parseIntFunc());
+                break;
 
-            case SQRT ->
-                    parseFloatFunc();
+            case SQRT:
+                node.addChild(parseFloatFunc());
+                break;
 
-            default ->
-                    throw new ParseException(
-                            "Expected function call",
-                            linePosition
-                    );
+            default:
+                throw new ParseException(
+                        "Expected function call",
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseMatFunc() throws ParseException {
+    private ParseTreeNode parseMatFunc() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("MAT_FUNC");
+
         switch (peek().getType()) {
-            case TRANS, INV -> {
-                advance();
-                match(TokenType.LPAREN);
-                parseMatExpr();
-                match(TokenType.RPAREN);
-            }
+            case TRANS:
+                addToken(node, TokenType.TRANS);
+                addToken(node, TokenType.LPAREN);
+                node.addChild(parseMatExpr());
+                addToken(node, TokenType.RPAREN);
+                break;
 
-            case RAND -> {
-                advance();
-                match(TokenType.LPAREN);
-                parseIntExpr();
-                match(TokenType.COMMA);
-                parseIntExpr();
-                match(TokenType.RPAREN);
-            }
+            case INV:
+                addToken(node, TokenType.INV);
+                addToken(node, TokenType.LPAREN);
+                node.addChild(parseMatExpr());
+                addToken(node, TokenType.RPAREN);
+                break;
 
-            default ->
-                    throw new ParseException(
-                            "Invalid matrix function",
-                            linePosition
-                    );
+            case RAND:
+                addToken(node, TokenType.RAND);
+                addToken(node, TokenType.LPAREN);
+                node.addChild(parseIntExpr());
+                addToken(node, TokenType.COMMA);
+                node.addChild(parseIntExpr());
+                addToken(node, TokenType.RPAREN);
+                break;
+
+            default:
+                throw new ParseException(
+                        "Invalid matrix function",
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseIntFunc() throws ParseException {
-        if (!matchAny(TokenType.DET, TokenType.LEN)) {
+    private ParseTreeNode parseIntFunc() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("INT_FUNC");
+
+        if (!matchAny(node, TokenType.DET, TokenType.LEN)) {
             throw new ParseException(
                     "Invalid integer function",
-                    linePosition
+                    peek().getLine()
             );
         }
 
-        match(TokenType.LPAREN);
-        parseMatExpr();
-        match(TokenType.RPAREN);
+        addToken(node, TokenType.LPAREN);
+        node.addChild(parseMatExpr());
+        addToken(node, TokenType.RPAREN);
+
+        return node;
     }
 
-    private void parseFloatFunc() throws ParseException {
-        match(TokenType.SQRT);
-        match(TokenType.LPAREN);
-        parseFloatExpr();
-        match(TokenType.RPAREN);
+    private ParseTreeNode parseFloatFunc() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("FLOAT_FUNC");
+
+        addToken(node, TokenType.SQRT);
+        addToken(node, TokenType.LPAREN);
+        node.addChild(parseFloatExpr());
+        addToken(node, TokenType.RPAREN);
+
+        return node;
     }
 
-    private void parseMatExpr() throws ParseException {
+    private ParseTreeNode parseMatExpr() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("MAT_EXPR");
+
         switch (peek().getType()) {
-            case ID ->
-                    advance();
+            case ID:
+                addToken(node, TokenType.ID);
+                break;
 
-            case LBRACKET ->
-                    parseMatrix();
+            case LBRACKET:
+                node.addChild(parseMatrix());
+                break;
 
-            case TRANS, INV, RAND ->
-                    parseMatFunc();
+            case TRANS:
+            case INV:
+            case RAND:
+                node.addChild(parseMatFunc());
+                break;
 
-            default ->
-                    throw new ParseException(
-                            "Invalid matrix expression",
-                            linePosition
-                    );
+            default:
+                throw new ParseException(
+                        "Invalid matrix expression",
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseIntExpr() throws ParseException {
+    private ParseTreeNode parseIntExpr() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("INT_EXPR");
+
         switch (peek().getType()) {
-            case INTEGER, ID ->
-                    advance();
+            case INTEGER:
+                addToken(node, TokenType.INTEGER);
+                break;
 
-            case DET, LEN ->
-                    parseIntFunc();
+            case ID:
+                addToken(node, TokenType.ID);
+                break;
 
-            default ->
-                    throw new ParseException(
-                            "Invalid integer expression",
-                            linePosition
-                    );
+            case DET:
+            case LEN:
+                node.addChild(parseIntFunc());
+                break;
+
+            default:
+                throw new ParseException(
+                        "Invalid integer expression",
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseFloatExpr() throws ParseException {
+    private ParseTreeNode parseFloatExpr() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("FLOAT_EXPR");
+
         switch (peek().getType()) {
-            case INTEGER, FLOATING_POINT, ID ->
-                    advance();
+            case INTEGER:
+                addToken(node, TokenType.INTEGER);
+                break;
 
-            case SQRT ->
-                    parseFloatFunc();
+            case FLOATING_POINT:
+                addToken(node, TokenType.FLOATING_POINT);
+                break;
 
-            default ->
-                    throw new ParseException(
-                            "Invalid float expression",
-                            linePosition
-                    );
+            case ID:
+                addToken(node, TokenType.ID);
+                break;
+
+            case SQRT:
+                node.addChild(parseFloatFunc());
+                break;
+
+            default:
+                throw new ParseException(
+                        "Invalid float expression",
+                        peek().getLine()
+                );
         }
+
+        return node;
     }
 
-    private void parseIfStmt() throws ParseException {
-        match(TokenType.IF);
-        match(TokenType.LPAREN);
-        parseBoolExpr();
-        match(TokenType.RPAREN);
-        parseBlock();
-        parseElsePart();
+    private ParseTreeNode parseIfStmt() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("IF_STMT");
+
+        addToken(node, TokenType.IF);
+        addToken(node, TokenType.LPAREN);
+        node.addChild(parseBoolExpr());
+        addToken(node, TokenType.RPAREN);
+        node.addChild(parseBlock());
+        node.addChild(parseElsePart());
+
+        return node;
     }
 
-    private void parseElsePart() throws ParseException {
-        if (matchAny(TokenType.ELSE)) {
-            parseBlock();
+    private ParseTreeNode parseElsePart() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("ELSE_PART");
+
+        if (check(TokenType.ELSE)) {
+            addToken(node, TokenType.ELSE);
+            node.addChild(parseBlock());
+        } else {
+            node.addChild(emptyNode());
         }
+
+        return node;
     }
 
-    private void parseWhileStmt() throws ParseException {
-        match(TokenType.WHILE);
-        match(TokenType.LPAREN);
-        parseBoolExpr();
-        match(TokenType.RPAREN);
-        parseBlock();
+    private ParseTreeNode parseWhileStmt() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("WHILE_STMT");
+
+        addToken(node, TokenType.WHILE);
+        addToken(node, TokenType.LPAREN);
+        node.addChild(parseBoolExpr());
+        addToken(node, TokenType.RPAREN);
+        node.addChild(parseBlock());
+
+        return node;
     }
 
-    private void parseForStmt() throws ParseException {
-        match(TokenType.FOR);
-        match(TokenType.LPAREN);
-        match(TokenType.ID);
-        match(TokenType.ASSIGN);
-        parseIntExpr();
-        match(TokenType.RANGE);
-        parseIntExpr();
-        match(TokenType.RPAREN);
-        parseBlock();
+    private ParseTreeNode parseForStmt() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("FOR_STMT");
+
+        addToken(node, TokenType.FOR);
+        addToken(node, TokenType.LPAREN);
+        addToken(node, TokenType.ID);
+        addToken(node, TokenType.ASSIGN);
+        node.addChild(parseIntExpr());
+        addToken(node, TokenType.RANGE);
+        node.addChild(parseIntExpr());
+        addToken(node, TokenType.RPAREN);
+        node.addChild(parseBlock());
+
+        return node;
     }
 
-    private void parseBlock() throws ParseException {
-        match(TokenType.LBRACE);
-        parseStmtList();
-        match(TokenType.RBRACE);
+    private ParseTreeNode parseBlock() throws ParseException {
+        ParseTreeNode node = new ParseTreeNode("BLOCK");
+
+        addToken(node, TokenType.LBRACE);
+        node.addChild(parseStmtList());
+        addToken(node, TokenType.RBRACE);
+
+        return node;
     }
 }

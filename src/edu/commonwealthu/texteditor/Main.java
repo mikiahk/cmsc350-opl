@@ -161,20 +161,25 @@ public class Main extends Application {
 
         MenuItem compileItem = new MenuItem("Compile");
         MenuItem parseItem = new MenuItem("Parse");
+        MenuItem parseTreeItem = new MenuItem("Parse Tree");
 
-        compileItem.setAccelerator(new KeyCodeCombination(KeyCode.R, KeyCombination.CONTROL_DOWN));
-        compileItem.setOnAction(ActionEvent -> compile(textArea, terminal));
+        compileItem.setAccelerator(new KeyCodeCombination(
+                KeyCode.R, KeyCombination.CONTROL_DOWN));
 
-        parseItem.setAccelerator(new KeyCodeCombination(KeyCode.P, KeyCombination.CONTROL_DOWN));
-        parseItem.setOnAction(ActionEvent -> {
-            try {
-                parse(textArea, terminal);
-            } catch (ParseException e) {
-                throw new RuntimeException(e);
-            }
-        });
+        parseItem.setAccelerator(new KeyCodeCombination(
+                KeyCode.P, KeyCombination.CONTROL_DOWN));
 
-        runMenu.getItems().addAll(compileItem, parseItem);
+        compileItem.setOnAction(e -> compile(textArea, terminal));
+
+        parseItem.setOnAction(e -> {parse(textArea, terminal);});
+
+        parseTreeItem.setOnAction(e -> showParseTree(textArea, terminal));
+
+        runMenu.getItems().addAll(
+                compileItem,
+                parseItem,
+                parseTreeItem
+        );
 
         return runMenu;
     }
@@ -190,9 +195,44 @@ public class Main extends Application {
         terminal.setText(tape.substring(0, tape.length()-1) + "]"); // remove trailing space and end tape
     }
 
-    private void parse(TextArea textArea, TextArea terminal) throws ParseException {
-        Parser parser = new Parser(new TokenScanner(textArea.getText()).scanTokens());
-        terminal.setText(parser.parse());
+    private void parse(TextArea textArea, TextArea terminal) {
+        Parser parser = new Parser(
+                new TokenScanner(textArea.getText()).scanTokens()
+        );
+
+        String result = parser.parse();
+
+        terminal.setText(result);
+    }
+
+    private void showParseTree(TextArea textArea, TextArea terminal) {
+        Parser parser = new Parser(
+                new TokenScanner(textArea.getText()).scanTokens()
+        );
+
+        String result = parser.parse();
+
+        if (parser.getParseTree() == null) {
+            terminal.setText(result);
+            return;
+        }
+
+        terminal.setText(result);
+
+        TextArea treeArea = new TextArea();
+        treeArea.setEditable(false);
+        treeArea.setText(parser.getParseTreeString());
+
+        Stage treeStage = new Stage();
+        BorderPane treeRoot = new BorderPane();
+
+        treeRoot.setCenter(treeArea);
+
+        Scene treeScene = new Scene(treeRoot, 600, 700);
+
+        treeStage.setTitle("Parse Tree");
+        treeStage.setScene(treeScene);
+        treeStage.show();
     }
 
     // Zooms the text area in

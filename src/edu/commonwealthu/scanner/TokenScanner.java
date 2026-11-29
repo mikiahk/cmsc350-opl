@@ -14,6 +14,8 @@ public class TokenScanner {
 
     private int start = 0; // where current token starts
     private int current = 0; // current position in source
+    private int line = 1;
+    private int startLine = 1;
 
 
     public TokenScanner(String source){
@@ -21,20 +23,29 @@ public class TokenScanner {
     }
 
     // scans source and adds EOF token at the end
-    public List<Token> scanTokens(){
-        while (!isAtEnd()){
+    public List<Token> scanTokens() {
+        // Allow the same scanner object to be used more than once.
+        tokens.clear();
+        start = 0;
+        current = 0;
+        line = 1;
+        startLine = 1;
+
+        while (!isAtEnd()) {
+            start = current;
+            startLine = line;
             scanToken();
         }
 
-        // end of source code
-        tokens.add(new Token(TokenType.EOF, ""));
+        tokens.add(new Token(TokenType.EOF, "", line));
 
-        return tokens;
+        return new ArrayList<Token>(tokens);
     }
 
     private void scanToken(){
         // mark start of current token
         start = current;
+        startLine = line;
         char c = advance();
 
         // ignore whitespaces
@@ -59,13 +70,13 @@ public class TokenScanner {
         switch(c){
             case '=', '!', '<', '>' -> operator(c);
             case '(', ')', '[', ']', '{', '}', ',' -> punctuation(c);
-            case '+' -> tokens.add(new Token(TokenType.PLUS, "+"));
-            case '-' -> tokens.add(new Token(TokenType.MINUS, "-"));
+            case '+' -> tokens.add(new Token(TokenType.PLUS, "+", startLine));
+            case '-' -> tokens.add(new Token(TokenType.MINUS, "-", startLine));
             case '/' -> commentOrDivide();
-            case '*' -> tokens.add(new Token(TokenType.MULTIPLY, "*"));
+            case '*' -> tokens.add(new Token(TokenType.MULTIPLY, "*", startLine));
             case '.' -> {
                 if(match('.')){
-                    tokens.add(new Token(TokenType.RANGE, ".."));
+                    tokens.add(new Token(TokenType.RANGE, "..", startLine));
                 }else{
                     errorChar(c);
                 }
@@ -89,36 +100,39 @@ public class TokenScanner {
                 }
             }
         }else{
-            tokens.add(new Token(TokenType.DIVIDE, "/"));
+            tokens.add(new Token(TokenType.DIVIDE, "/", startLine));
         }
     }
 
     private void punctuation(char c){
-        switch(c){
-            case '(' -> tokens.add(new Token(TokenType.LPAREN, "("));
-            case ')' -> tokens.add(new Token(TokenType.RPAREN, ")"));
-            case '[' -> tokens.add(new Token(TokenType.LBRACKET, "["));
-            case ']' -> tokens.add(new Token(TokenType.RBRACKET, "]"));
-            case '{' -> tokens.add(new Token(TokenType.LBRACE, "{"));
-            case '}' -> tokens.add(new Token(TokenType.RBRACE, "}"));
-            case ',' -> tokens.add(new Token(TokenType.COMMA, ","));
+        switch (c) {
+            case '(' -> tokens.add(new Token(TokenType.LPAREN, "(", startLine));
+            case ')' -> tokens.add(new Token(TokenType.RPAREN, ")", startLine));
+            case '[' -> tokens.add(new Token(TokenType.LBRACKET, "[", startLine));
+            case ']' -> tokens.add(new Token(TokenType.RBRACKET, "]", startLine));
+            case '{' -> tokens.add(new Token(TokenType.LBRACE, "{", startLine));
+            case '}' -> tokens.add(new Token(TokenType.RBRACE, "}", startLine));
+            case ',' -> tokens.add(new Token(TokenType.COMMA, ",", startLine));
+            default -> throw new IllegalStateException("Unexpected punctuation: " + c);
         }
     }
 
     private void operator(char c){
         if(match('=')){
-            switch (c){
-                case '=' -> tokens.add(new Token(TokenType.EQUAL_EQUAL, "=="));
-                case '!' -> tokens.add(new Token(TokenType.NOT_EQUAL, "!="));
-                case '<' -> tokens.add(new Token(TokenType.LESS_EQUAL, "<="));
-                case '>' -> tokens.add(new Token(TokenType.GREATER_EQUAL, ">="));
+            switch (c) {
+                case '=' -> tokens.add(new Token(TokenType.EQUAL_EQUAL, "==", startLine));
+                case '!' -> tokens.add(new Token(TokenType.NOT_EQUAL, "!=", startLine));
+                case '<' -> tokens.add(new Token(TokenType.LESS_EQUAL, "<=", startLine));
+                case '>' -> tokens.add(new Token(TokenType.GREATER_EQUAL, ">=", startLine));
+                default -> throw new IllegalStateException("Unexpected operator: " + c);
             }
         }else{
-            switch(c){
-                case '=' -> tokens.add(new Token(TokenType.ASSIGN, "="));
-                case '<' -> tokens.add(new Token(TokenType.LESS, "<"));
-                case '>' -> tokens.add(new Token(TokenType.GREATER, ">"));
+            switch (c) {
+                case '=' -> tokens.add(new Token(TokenType.ASSIGN, "=", startLine));
+                case '<' -> tokens.add(new Token(TokenType.LESS, "<", startLine));
+                case '>' -> tokens.add(new Token(TokenType.GREATER, ">", startLine));
                 case '!' -> errorChar(c);
+                default -> throw new IllegalStateException("Unexpected operator: " + c);
             }
         }
     }
@@ -162,7 +176,7 @@ public class TokenScanner {
             default -> TokenType.ID;
         };
 
-        tokens.add(new Token(type, text));
+        tokens.add(new Token(type, text, startLine));
     }
 
     private void number(){
@@ -175,9 +189,9 @@ public class TokenScanner {
 
             readDigits();
 
-            tokens.add(new Token(TokenType.FLOATING_POINT, source.substring(start, current)));
+            tokens.add(new Token(TokenType.FLOATING_POINT, source.substring(start, current), startLine));
         }else{
-            tokens.add(new Token(TokenType.INTEGER, source.substring(start, current)));
+            tokens.add(new Token(TokenType.INTEGER, source.substring(start, current), startLine));
         }
 
 
@@ -190,12 +204,19 @@ public class TokenScanner {
     }
 
     private void errorChar(char c){
-        System.out.println("Unexpected character: " + c);
+        System.out.println("Line " + startLine + ": Unexpected character: " + c);
     }
 
     // returns the current char and moves forward
-    private char advance(){
-        return source.charAt(current++);
+    private char advance() {
+        char c = source.charAt(current++);
+        if (c == '\n') {
+            line++;
+        } else if (c == '\r'
+                && (current >= source.length() || source.charAt(current) != '\n')) {
+            line++;
+        }
+        return c;
     }
 
     // returns the current char without advancing
