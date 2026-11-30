@@ -226,7 +226,7 @@ public class Parser {
     }
 
     private ParseTreeNode parseMatTail() throws ParseException {
-        ParseTreeNode node = new ParseTreeNode("MAT_TAIL");
+        ParseTreeNode node = new ParseTreeNode("MAT_DECL_TAIL");
 
         if (check(TokenType.ASSIGN)) {
             addToken(node, TokenType.ASSIGN);
@@ -239,7 +239,7 @@ public class Parser {
     }
 
     private ParseTreeNode parseIntTail() throws ParseException {
-        ParseTreeNode node = new ParseTreeNode("INT_TAIL");
+        ParseTreeNode node = new ParseTreeNode("INT_DECL_TAIL");
 
         if (check(TokenType.ASSIGN)) {
             addToken(node, TokenType.ASSIGN);
@@ -252,7 +252,7 @@ public class Parser {
     }
 
     private ParseTreeNode parseFloatTail() throws ParseException {
-        ParseTreeNode node = new ParseTreeNode("FLOAT_TAIL");
+        ParseTreeNode node = new ParseTreeNode("FLOAT_DECL_TAIL");
 
         if (check(TokenType.ASSIGN)) {
             addToken(node, TokenType.ASSIGN);
@@ -265,7 +265,7 @@ public class Parser {
     }
 
     private ParseTreeNode parseBoolTail() throws ParseException {
-        ParseTreeNode node = new ParseTreeNode("BOOL_TAIL");
+        ParseTreeNode node = new ParseTreeNode("BOOL_DECL_TAIL");
 
         if (check(TokenType.ASSIGN)) {
             addToken(node, TokenType.ASSIGN);
@@ -278,7 +278,7 @@ public class Parser {
     }
 
     private ParseTreeNode parseComplexTail() throws ParseException {
-        ParseTreeNode node = new ParseTreeNode("COMPLEX_TAIL");
+        ParseTreeNode node = new ParseTreeNode("CMPLX_DECL_TAIL");
 
         if (check(TokenType.ASSIGN)) {
             addToken(node, TokenType.ASSIGN);
@@ -434,16 +434,12 @@ public class Parser {
     }
 
     private boolean isRelOp(TokenType type) {
-        if (type == TokenType.EQUAL_EQUAL ||
+        return type == TokenType.EQUAL_EQUAL ||
                 type == TokenType.NOT_EQUAL ||
                 type == TokenType.GREATER ||
                 type == TokenType.LESS ||
                 type == TokenType.GREATER_EQUAL ||
-                type == TokenType.LESS_EQUAL) {
-            return true;
-        }
-
-        return false;
+                type == TokenType.LESS_EQUAL;
     }
 
     private ParseTreeNode parseArithExpr() throws ParseException {
