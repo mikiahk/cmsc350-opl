@@ -40,15 +40,16 @@ public class Parser {
         return peek().getType() == type;
     }
 
+    private ParseException error(String expected) {
+        return new ParseException("Expected " + expected + " but found " + peek(), peek().getLine());
+    }
+
     private Token match(TokenType type) throws ParseException {
         if (check(type)) {
             return advance();
         }
 
-        throw new ParseException(
-                "Unexpected token: " + peek(),
-                peek().getLine()
-        );
+        throw error(type.name());
     }
 
     private void addToken(ParseTreeNode parent, TokenType type)
@@ -172,10 +173,7 @@ public class Parser {
                 break;
 
             default:
-                throw new ParseException(
-                        "Invalid statement: " + peek(),
-                        peek().getLine()
-                );
+                throw error("a statement (declaration, assignment, if, while, for, or block)");
         }
 
         return node;
@@ -333,10 +331,7 @@ public class Parser {
         ParseTreeNode node = new ParseTreeNode("BOOL_INIT");
 
         if (!matchAny(node, TokenType.TRUE, TokenType.FALSE)) {
-            throw new ParseException(
-                    "Expected boolean value",
-                    peek().getLine()
-            );
+            throw error("true or false");
         }
 
         return node;
@@ -424,10 +419,7 @@ public class Parser {
                 TokenType.GREATER_EQUAL,
                 TokenType.LESS_EQUAL)) {
 
-            throw new ParseException(
-                    "Expected relational operator",
-                    peek().getLine()
-            );
+            throw error("a comparison operator (==, !=, <, >, <=, >=)");
         }
 
         return node;
@@ -523,10 +515,7 @@ public class Parser {
                 break;
 
             default:
-                throw new ParseException(
-                        "Invalid factor",
-                        peek().getLine()
-                );
+                throw error("an identifier, number, function call, or '('");
         }
 
         return node;
@@ -588,10 +577,7 @@ public class Parser {
                 TokenType.INTEGER,
                 TokenType.FLOATING_POINT)) {
 
-            throw new ParseException(
-                    "Expected matrix element",
-                    peek().getLine()
-            );
+            throw error("a number in the matrix");
         }
 
         return node;
@@ -654,10 +640,7 @@ public class Parser {
                 break;
 
             default:
-                throw new ParseException(
-                        "Invalid matrix function",
-                        peek().getLine()
-                );
+                throw error("a matrix literal '[...]' or a trans/inv/rand call");
         }
 
         return node;
@@ -667,10 +650,7 @@ public class Parser {
         ParseTreeNode node = new ParseTreeNode("INT_FUNC");
 
         if (!matchAny(node, TokenType.DET, TokenType.LEN)) {
-            throw new ParseException(
-                    "Invalid integer function",
-                    peek().getLine()
-            );
+            throw error("an integer literal or a det/len call");
         }
 
         addToken(node, TokenType.LPAREN);
@@ -710,10 +690,7 @@ public class Parser {
                 break;
 
             default:
-                throw new ParseException(
-                        "Invalid matrix expression",
-                        peek().getLine()
-                );
+                throw error("a matrix variable, matrix literal, or matrix function");
         }
 
         return node;
@@ -737,10 +714,7 @@ public class Parser {
                 break;
 
             default:
-                throw new ParseException(
-                        "Invalid integer expression",
-                        peek().getLine()
-                );
+                throw error("an integer, identifier, or det/len call");
         }
 
         return node;
@@ -767,10 +741,7 @@ public class Parser {
                 break;
 
             default:
-                throw new ParseException(
-                        "Invalid float expression",
-                        peek().getLine()
-                );
+                throw error("a number, identifier, or sqrt call");
         }
 
         return node;
