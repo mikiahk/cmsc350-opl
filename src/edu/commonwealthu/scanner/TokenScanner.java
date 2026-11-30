@@ -11,6 +11,7 @@ import java.util.List;
 public class TokenScanner {
     private final String source;
     private final List<Token> tokens = new ArrayList<>();
+    private final List<String> errors = new ArrayList<>();
 
     private int start = 0; // where current token starts
     private int current = 0; // current position in source
@@ -26,6 +27,7 @@ public class TokenScanner {
     public List<Token> scanTokens() {
         // Allow the same scanner object to be used more than once.
         tokens.clear();
+        errors.clear();
         start = 0;
         current = 0;
         line = 1;
@@ -204,7 +206,7 @@ public class TokenScanner {
     }
 
     private void errorChar(char c){
-        System.out.println("Line " + startLine + ": Unexpected character: " + c);
+        errors.add("Line " + startLine + ": Unexpected character: " + c);
     }
 
     // returns the current char and moves forward
@@ -231,5 +233,9 @@ public class TokenScanner {
     // determines if end of file
     private boolean isAtEnd(){
         return current >= source.length();
+    }
+
+    public List<String> getErrors(){
+        return new ArrayList<>(errors);
     }
 }

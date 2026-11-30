@@ -196,12 +196,17 @@ public class Main extends Application {
     }
 
     private void parse(TextArea textArea, TextArea terminal) {
-        Parser parser = new Parser(
-                new TokenScanner(textArea.getText()).scanTokens()
-        );
+        TokenScanner scanner = new TokenScanner(textArea.getText());
+        List<Token> tokens = scanner.scanTokens();
 
+        // Check scanner for errors before giving it to the parser
+        if(!scanner.getErrors().isEmpty()){
+            terminal.setText("Lexical Error(s):\n" + String.join("\n", scanner.getErrors()));
+            return;
+        }
+
+        Parser parser = new Parser(tokens);
         String result = parser.parse();
-
         terminal.setText(result);
     }
 
