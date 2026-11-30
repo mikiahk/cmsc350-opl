@@ -97,10 +97,12 @@ public class TokenScanner {
             while(!isAtEnd()){ // keep looking if not eof
                 if(peek() == '*' && match('*')){ // check for closing
                     if(match('/')) return; // exit comment consume
+
                 } else {
                     advance(); // ignore everything inside comment
                 }
             }
+            errors.add("Line " + startLine + ": Unterminated block comment");
         }else{
             tokens.add(new Token(TokenType.DIVIDE, "/", startLine));
         }
