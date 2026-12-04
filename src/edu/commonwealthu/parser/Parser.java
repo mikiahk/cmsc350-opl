@@ -7,6 +7,7 @@ import edu.commonwealthu.scanner.Token;
 import edu.commonwealthu.scanner.TokenType;
 
 import java.text.ParseException;
+import java.util.ArrayList;
 import java.util.List;
 
 public class Parser {
@@ -15,7 +16,9 @@ public class Parser {
     private int position;
     private ParseTreeNode parseTree;
 
-    private final SymbolTable symbols = new SymbolTable();
+    private SymbolTable symbols = new SymbolTable();
+    private SemanticAnalyzer analyzer;
+    private List<String> semanticErrors = new ArrayList<>();
     private int[] lastDims;   // dimensions of the most recently parsed matrix initializer
 
 
@@ -59,11 +62,16 @@ public class Parser {
         throw error(type.name());
     }
 
-    private void addToken(ParseTreeNode parent, TokenType type)
-            throws ParseException {
-
+    private void addToken(ParseTreeNode parent, TokenType type) throws ParseException {
         Token token = match(type);
         parent.addChild(new ParseTreeNode(token.toString()));
+    }
+
+    private Token addUse(ParseTreeNode parent) throws ParseException {
+        Token id = peek();
+        addToken(parent, TokenType.ID);
+        symbols.use(id.getSource(), id.getLine());
+        return id;
     }
 
     private boolean matchAny(ParseTreeNode parent, TokenType... types) {
@@ -91,6 +99,10 @@ public class Parser {
             position = 0;
             parseTree = null;
 
+            symbols = new SymbolTable();
+            analyzer = null;
+            semanticErrors = new ArrayList<>();
+
             for (int i = 0; i < tokens.size() - 1; i++) {
                 if (tokens.get(i).getType() == TokenType.EOF) {
                     throw new ParseException(
@@ -113,6 +125,8 @@ public class Parser {
             addToken(root, TokenType.EOF);
 
             parseTree = root;
+            analyzer = new SemanticAnalyzer(symbols);
+            semanticErrors = analyzer.analyze();
 
             return "File Parsed Successfully";
 
@@ -124,6 +138,21 @@ public class Parser {
 
     public ParseTreeNode getParseTree() {
         return parseTree;
+    }
+
+    public List<String> getSemanticErrors(){
+        return semanticErrors;
+    }
+
+    public String getSymbolTableString(){
+        return symbols.print();
+    }
+
+    public String getSemanticReport(){
+        if (analyzer == null){
+            return "SEMANTIC ANALYSIS\n Skipped: the file did not parse. \n";
+        }
+        return analyzer.report();
     }
 
     public String getParseTreeString() {
@@ -188,6 +217,7 @@ public class Parser {
 
     private ParseTreeNode parseDecl() throws ParseException {
         ParseTreeNode node = new ParseTreeNode("DECL");
+        int declStart = position;
 
         switch (peek().getType()) {
             case MAT:
@@ -227,6 +257,12 @@ public class Parser {
                 );
         }
 
+        ParseTreeNode tail = node.getChildren().get(node.getChildren().size() - 1);
+        boolean initialized = !tail.getChildren().get(0).getValue().equals("ε");
+        TokenType type = tokens.get(declStart).getType();
+        Token id = tokens.get(declStart + 1);
+
+        symbols.declare(id.getSource(), type, initialized, type == TokenType.MAT && initialized ? lastDims : null, id.getLine());
         return node;
     }
 
@@ -359,9 +395,12 @@ public class Parser {
     private ParseTreeNode parseAssignment() throws ParseException {
         ParseTreeNode node = new ParseTreeNode("ASSIGNMENT");
 
+        Token id = peek();
         addToken(node, TokenType.ID);
         addToken(node, TokenType.ASSIGN);
         node.addChild(parseExpr());
+
+        symbols.assign(id.getSource(), id.getLine());
 
         return node;
     }
@@ -490,7 +529,7 @@ public class Parser {
 
         switch (peek().getType()) {
             case ID:
-                addToken(node, TokenType.ID);
+                addUse(node);
                 break;
 
             case INTEGER:
@@ -683,7 +722,7 @@ public class Parser {
 
         switch (peek().getType()) {
             case ID:
-                addToken(node, TokenType.ID);
+                addUse(node);
                 break;
 
             case LBRACKET:
@@ -712,7 +751,7 @@ public class Parser {
                 break;
 
             case ID:
-                addToken(node, TokenType.ID);
+                addUse(node);
                 break;
 
             case DET:
@@ -740,7 +779,7 @@ public class Parser {
                 break;
 
             case ID:
-                addToken(node, TokenType.ID);
+                addUse(node);
                 break;
 
             case SQRT:
@@ -797,13 +836,18 @@ public class Parser {
 
         addToken(node, TokenType.FOR);
         addToken(node, TokenType.LPAREN);
+        Token loopVar = peek();
         addToken(node, TokenType.ID);
         addToken(node, TokenType.ASSIGN);
         node.addChild(parseIntExpr());
         addToken(node, TokenType.RANGE);
         node.addChild(parseIntExpr());
         addToken(node, TokenType.RPAREN);
+
+        symbols.enterScope();
+        symbols.declare(loopVar.getSource(), TokenType.INT, true, null, loopVar.getLine());
         node.addChild(parseBlock());
+        symbols.exitScope();
 
         return node;
     }
@@ -812,8 +856,10 @@ public class Parser {
         ParseTreeNode node = new ParseTreeNode("BLOCK");
 
         addToken(node, TokenType.LBRACE);
+        symbols.enterScope();
         node.addChild(parseStmtList());
         addToken(node, TokenType.RBRACE);
+        symbols.exitScope();
 
         return node;
     }
