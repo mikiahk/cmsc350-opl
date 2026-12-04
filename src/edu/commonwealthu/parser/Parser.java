@@ -1,5 +1,8 @@
 package edu.commonwealthu.parser;
 
+import edu.commonwealthu.Analyzer.SemanticAnalyzer;
+import edu.commonwealthu.Analyzer.Symbol;
+import edu.commonwealthu.Analyzer.SymbolTable;
 import edu.commonwealthu.scanner.Token;
 import edu.commonwealthu.scanner.TokenType;
 
@@ -11,6 +14,10 @@ public class Parser {
     private final List<Token> tokens;
     private int position;
     private ParseTreeNode parseTree;
+
+    private final SymbolTable symbols = new SymbolTable();
+    private int[] lastDims;   // dimensions of the most recently parsed matrix initializer
+
 
     public Parser(List<Token> tokens) {
         this.tokens = tokens;
