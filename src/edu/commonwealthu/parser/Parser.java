@@ -1,8 +1,8 @@
 package edu.commonwealthu.parser;
 
-import edu.commonwealthu.Analyzer.SemanticAnalyzer;
-import edu.commonwealthu.Analyzer.Symbol;
-import edu.commonwealthu.Analyzer.SymbolTable;
+import edu.commonwealthu.analyzer.SemanticAnalyzer;
+import edu.commonwealthu.analyzer.Symbol;
+import edu.commonwealthu.analyzer.SymbolTable;
 import edu.commonwealthu.scanner.Token;
 import edu.commonwealthu.scanner.TokenType;
 

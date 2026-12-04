@@ -1,4 +1,4 @@
-package edu.commonwealthu.Analyzer;
+package edu.commonwealthu.analyzer;
 
 /**
  * @author Blake Dotterer
