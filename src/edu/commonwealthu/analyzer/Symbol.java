@@ -40,7 +40,7 @@ public class Symbol {
 
     String attributes() {
         return switch (type) {
-            case MAT -> sizeKnown() ? "array-size=" + totalSize() + " (" + rows + "x" + cols + ")" : "array-size" + "=unknown";
+            case MAT -> sizeKnown() ? "array-size=" + totalSize() + " (" + rows + "x" + cols + ")" : "array-size=unknown";
             case CMPLX -> "complex (re, im)";
             case INT -> "integer scalar";
             case FLOAT -> "floating-point scalar";

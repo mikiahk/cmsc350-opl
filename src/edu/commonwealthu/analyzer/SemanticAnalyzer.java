@@ -15,62 +15,49 @@ import java.util.Set;
  * Detects: undeclared identifiers, uninitialized identifiers, re-declarations,
  * scope violations & compile-time array index errors.
  */
-public class SemanticAnalyzer
-{
+public class SemanticAnalyzer {
     private final SymbolTable table;
     private final List<String> errors = new ArrayList<>();
     private final Set<Symbol> initialized = new HashSet<>();
 
-    public SemanticAnalyzer(SymbolTable table)
-    {
+    public SemanticAnalyzer(SymbolTable table) {
         this.table = table;
     }
 
-    public List<String> analyze()
-    {
-        for (SymbolTable.Event e : table.events())
-        {
-            switch (e.type)
-            {
-                case DECL ->
-                {
-                    if (e.duplicate)
-                    {
+    public List<String> analyze() {
+        errors.clear();
+        initialized.clear();
+
+        for (SymbolTable.Event e : table.events()) {
+            switch (e.type) {
+                case DECL -> {
+                    if (e.duplicate) {
                         Symbol first = e.scope.symbols.get(e.name);
-                        errors.add("Re-declaration: '" + e.name + "' is already declared as "
-                                + first.typeName() + " in this scope ("
-                                + e.scope.label() + "), cannot redeclare as " + e.symbol.typeName());
+                        errors.add(lineTag(e) + "Re-declaration: '" + e.name + "' is already declared as " + first.typeName() + " " + "in this scope (" + e.scope.label() + "), cannot redeclare as " + e.symbol.typeName());
                     }
-                    if (e.symbol.initializedAtDecl)
-                    {
+                    if (e.symbol.initializedAtDecl) {
                         initialized.add(e.symbol);
                     }
                 }
-                case ASSIGN ->
-                {
+                case ASSIGN -> {
                     Symbol s = resolve(e);
                     if (s != null) initialized.add(s);
                 }
-                case USE ->
-                {
+                case USE -> {
                     Symbol s = resolve(e);
-                    if (s != null) checkInitialized(s);
+                    if (s != null) checkInitialized(s, e);
                 }
-                case ERROR -> errors.add(e.message);
+                case ERROR -> errors.add(lineTag(e) + e.message);
             }
         }
         return errors;
     }
 
-    public String report()
-    {
+    public String report() {
         StringBuilder sb = new StringBuilder("SEMANTIC ANALYSIS\n");
-        if (errors.isEmpty())
-        {
+        if (errors.isEmpty()) {
             sb.append("No semantic errors found.\n");
-        }
-        else
-        {
+        } else {
             for (String err : errors) sb.append("Semantic Error: ").append(err).append('\n');
             sb.append(errors.size()).append(" semantic error(s) found.\n");
         }
@@ -78,45 +65,39 @@ public class SemanticAnalyzer
     }
 
     // Finds visible declaration for an event, or reports undeclared / scope violation.
-    private Symbol resolve(SymbolTable.Event e)
-    {
-        for (SymbolTable.Scope s = e.scope; s != null; s = s.parent)
-        {
+    private Symbol resolve(SymbolTable.Event e) {
+        for (SymbolTable.Scope s = e.scope; s != null; s = s.parent) {
             Symbol sym = s.symbols.get(e.name);
             if (sym != null && sym.declSeq < e.seq) return sym;
         }
 
         // No visible. Does name exist in a scope that isnt an enclosing one?
-        for (Symbol c : table.symbolsNamed(e.name))
-        {
-            if (!isEnclosing(c.scope, e.scope))
-            {
-                errors.add("Scope violation: '" + e.name + "' is declared in "
+        for (Symbol c : table.symbolsNamed(e.name)) {
+            if (!isEnclosing(c.scope, e.scope)) {
+                errors.add(lineTag(e) + "Scope violation: '" + e.name + "' is declared in "
                         + c.scope.label() + " and cannot be accessed from "
                         + e.scope.label());
                 return null;
             }
         }
-        errors.add("Undeclared identifier: '" + e.name + "' is used in "
-                + e.scope.label() + " before being declared");
+        errors.add(lineTag(e) + "Undeclared identifier: '" + e.name + "' is used in " + e.scope.label() + " before being declared");
         return null;
     }
 
-    private boolean isEnclosing(SymbolTable.Scope candidate, SymbolTable.Scope from)
-    {
-        for (SymbolTable.Scope s = from; s != null; s = s.parent)
-        {
+    private String lineTag(SymbolTable.Event e) {
+        return "Line " + e.line + ": ";
+    }
+
+    private boolean isEnclosing(SymbolTable.Scope candidate, SymbolTable.Scope from) {
+        for (SymbolTable.Scope s = from; s != null; s = s.parent) {
             if (s == candidate) return true;
         }
         return false;
     }
 
-    private void checkInitialized(Symbol s)
-    {
-        if (!initialized.contains(s))
-        {
-            errors.add("Uninitialized identifier: '" + s.name
-                    + "' is used before it has been given a value");
+    private void checkInitialized(Symbol s, SymbolTable.Event e) {
+        if (!initialized.contains(s)) {
+            errors.add(lineTag(e) + "Uninitialized identifier: '" + s.name + "' is used before it has been given a value");
         }
     }
 }
