@@ -162,12 +162,11 @@ public class Main extends Application {
         MenuItem compileItem = new MenuItem("Compile");
         MenuItem parseItem = new MenuItem("Parse");
         MenuItem parseTreeItem = new MenuItem("Parse Tree");
+        MenuItem semanticItem = new MenuItem("Semantic Analysis");
 
-        compileItem.setAccelerator(new KeyCodeCombination(
-                KeyCode.R, KeyCombination.CONTROL_DOWN));
+        compileItem.setAccelerator(new KeyCodeCombination(KeyCode.R, KeyCombination.CONTROL_DOWN));
 
-        parseItem.setAccelerator(new KeyCodeCombination(
-                KeyCode.P, KeyCombination.CONTROL_DOWN));
+        parseItem.setAccelerator(new KeyCodeCombination(KeyCode.P, KeyCombination.CONTROL_DOWN));
 
         compileItem.setOnAction(e -> compile(textArea, terminal));
 
@@ -175,10 +174,13 @@ public class Main extends Application {
 
         parseTreeItem.setOnAction(e -> showParseTree(textArea, terminal));
 
+        semanticItem.setOnAction(e -> analyze(textArea, terminal));
+
         runMenu.getItems().addAll(
                 compileItem,
                 parseItem,
-                parseTreeItem
+                parseTreeItem,
+                semanticItem
         );
 
         return runMenu;
@@ -244,6 +246,26 @@ public class Main extends Application {
         treeStage.setTitle("Parse Tree");
         treeStage.setScene(treeScene);
         treeStage.show();
+    }
+
+    private void analyze(TextArea textArea, TextArea terminal){
+        TokenScanner scanner = new TokenScanner(textArea.getText());
+        List<Token> tokens = scanner.scanTokens();
+
+        if(!scanner.getErrors().isEmpty()){
+            terminal.setText("Lexical Error(s):\n" + String.join("\n", scanner.getErrors()));
+            return;
+        }
+
+        Parser parser = new Parser(tokens);
+        String result = parser.parse();
+
+        if(parser.getParseTree() == null){
+            terminal.setText(result);
+            return;
+        }
+
+        terminal.setText(result + "\n\n" + parser.getSymbolTableString() + "\n" + parser.getSemanticReport());
     }
 
     // Zooms the text area in
