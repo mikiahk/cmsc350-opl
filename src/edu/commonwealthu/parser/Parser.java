@@ -844,10 +844,8 @@ public class Parser {
         node.addChild(parseIntExpr());
         addToken(node, TokenType.RPAREN);
 
-        symbols.enterScope();
-        symbols.declare(loopVar.getSource(), TokenType.INT, true, null, loopVar.getLine());
+        symbols.assign(loopVar.getSource(), loopVar.getLine());
         node.addChild(parseBlock());
-        symbols.exitScope();
 
         return node;
     }
