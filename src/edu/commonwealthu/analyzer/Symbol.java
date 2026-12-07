@@ -14,16 +14,18 @@ public class Symbol {
     public final TokenType type;                 // MAT, INT, FLOAT, BOOL, CMPLX...
     final SymbolTable.Scope scope;        // scope it was declared in
     final String kind = "variable";       // classification (MatrixLang has no user functions.)
+    final boolean loopVar;                // implicitly declared by a for loop header
     final boolean initializedAtDecl;      // declared w/ an initializer
     public final int rows;                // matrices only, -1 = unknown / not matrix
     public final int cols;                // self-explanatory i hope.
     int declSeq;                          // order of declaration (used for use-before-declare checks)
 
-    Symbol(String name, TokenType type, SymbolTable.Scope scope, boolean initializedAtDecl, int[] dims) {
+    Symbol(String name, TokenType type, SymbolTable.Scope scope, boolean initializedAtDecl, int[] dims, boolean loopVar) {
         this.name = name;
         this.type = type;
         this.scope = scope;
         this.initializedAtDecl = initializedAtDecl;
+        this.loopVar = loopVar;
         this.rows = (dims == null) ? -1 : dims[0];
         this.cols = (dims == null) ? -1 : dims[1];
     }
@@ -39,13 +41,13 @@ public class Symbol {
     }
 
     String attributes() {
-        return switch (type) {
-            case MAT -> sizeKnown() ? "array-size=" + totalSize() + " (" + rows + "x" + cols + ")" : "array-size=unknown";
-            case CMPLX -> "complex (re, im)";
-            case INT -> "integer scalar";
-            case FLOAT -> "floating-point scalar";
-            case BOOL -> "boolean scalar";
-            default -> "";
+        StringBuilder sb = new StringBuilder(kind);
+        if(loopVar) sb.append(", loop variable");
+        switch (type) {
+            case MAT -> sb.append(", ").append(sizeKnown() ? "array-size=" + totalSize() + " (" + rows + "x" + cols + ")" : "array-size=unknown");
+            case CMPLX -> sb.append("complex (re, im)");
+            default -> {}
         };
+        return sb.toString();
     }
 }

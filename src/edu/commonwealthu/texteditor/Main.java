@@ -4,6 +4,7 @@ import edu.commonwealthu.parser.Parser;
 import edu.commonwealthu.scanner.Token;
 import edu.commonwealthu.scanner.TokenScanner;
 import edu.commonwealthu.scanner.TokenType;
+
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.control.Menu;
@@ -16,8 +17,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import javafx.scene.control.TextArea;
 
-import java.awt.event.ActionEvent;
-import java.text.ParseException;
 import java.util.List;
 
 public class Main extends Application {
@@ -64,6 +63,7 @@ public class Main extends Application {
 
         terminal.setStyle(
                 "-fx-control-inner-background: #1e1e1e; " +
+                "-fx-font-family: 'Consolas', 'Monospaced'; " +
                 "-fx-font-size: 14px;"
         );
 

@@ -1,0 +1,55 @@
+// ===== MatrixLang test: every line marked ERR should be reported =====
+
+int x = 10
+mat a = [1 2, 3 4]
+
+// (A) undeclared identifiers
+y = 5                          // ERR: y undeclared
+x = x + ghost                  // ERR: ghost undeclared
+while (missing < 3) {          // ERR: missing undeclared
+    x = x + 1
+}
+for (i = 1..bound) {           // ERR: bound undeclared
+    x = x + i
+}
+
+// (B) uninitialized identifiers
+int u
+u = u + 1                      // ERR: u used before a value
+float f
+x = f * 2                      // ERR: f has no value
+mat blank
+mat copy = trans(blank)        // ERR: blank has no value
+
+// (C) re-declaration in the same scope
+int x                          // ERR: x already declared as int
+float a                        // ERR: a already declared as mat
+{
+    int inner
+    int inner                  // ERR: inner declared twice in this block
+}
+
+// (D) scope violations
+if (x > 5) {
+    int hidden = 1
+}
+x = hidden                     // ERR: hidden lives in the if block
+if (x > 1) {
+    int onlyThen = 1
+} else {
+    onlyThen = 2               // ERR: then-block variable used in else block
+}
+for (p = 1..3) {
+    x = x + p
+}
+x = p                          // ERR: loop variable p is local to the loop
+if (x == 0) {
+    x = x + late               // ERR: late is declared in a block nested below
+    if (x >= 10) {
+        int late = 0
+    }
+}
+
+// (E) matrix shape
+mat ragged = [1 2 3, 4 5]      // ERR: row 1 has 3, row 2 has 2
+mat good = [1 2, 3 4]          // fine, 2x2
