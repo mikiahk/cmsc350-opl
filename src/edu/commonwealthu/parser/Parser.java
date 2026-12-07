@@ -363,7 +363,7 @@ public class Parser {
 
         for (int i = 1; i < rowLengths.size(); i++) {
             if(!rowLengths.get(i).equals(rowLengths.get(0))){
-                symbols.error("Matrix rows must all have the same number of columns (row 1 has " + rowLengths.get(0) + ", row " + (i + 1) + " has " + rowLengths.get(i) + " )", tokens.get(from).getLine());
+                symbols.error("Matrix rows must all have the same number of columns (row 1 has " + rowLengths.get(0) + ", row " + (i + 1) + " has " + rowLengths.get(i) + ")", tokens.get(from).getLine());
                 return null;
             }
         }

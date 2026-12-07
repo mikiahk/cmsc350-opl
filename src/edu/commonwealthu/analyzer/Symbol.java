@@ -45,7 +45,7 @@ public class Symbol {
         if(loopVar) sb.append(", loop variable");
         switch (type) {
             case MAT -> sb.append(", ").append(sizeKnown() ? "array-size=" + totalSize() + " (" + rows + "x" + cols + ")" : "array-size=unknown");
-            case CMPLX -> sb.append("complex (re, im)");
+            case CMPLX -> sb.append(", complex (re, im)");
             default -> {}
         };
         return sb.toString();
