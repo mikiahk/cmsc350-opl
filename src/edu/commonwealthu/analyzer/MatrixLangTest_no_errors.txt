@@ -1,0 +1,94 @@
+// ===== MatrixLang test: should parse with NO semantic errors =====
+
+// scalar declarations, with and without initializers
+int count = 10
+int total
+float pi = 3.14
+float half = 1
+bool flag = true
+bool done = false
+cmplx z = (2, 5)
+
+// matrices
+mat identity = [1 0 0, 0 1 0, 0 0 1]
+mat kernel = [0 -1 0, -1 2 -1, 0 -1 0]
+mat wide = [1 2 3 4, 5 6 7 8]
+mat column = [1, 2, 3]
+mat noise = rand(3, 3)
+mat flipped = trans(wide)
+mat back = inv(trans(identity))
+
+// built-in functions as initializers
+int rows = len(identity)
+int d = det(identity)
+float root = sqrt(pi)
+float nested = sqrt(sqrt(2.5))
+
+// assignments and arithmetic
+total = 0
+total = count + 5 * 2
+total = (count + 5) * 2 / 3
+total = -count + 4
+pi = pi * 2.0 - 1
+flag = count > 5
+done = true
+flipped = trans(flipped)
+
+// if / else, nested
+if (count > 5) {
+    int bonus = 3
+    total = total + bonus
+    if (total >= 20) {
+        float ratio = 0.5
+        ratio = ratio * 2
+    } else {
+        total = 0
+    }
+} else {
+    total = count - 1
+}
+
+// while with a nested if
+int n = 0
+while (n < 10) {
+    n = n + 1
+    if (n == 5) {
+        total = total + n
+    }
+}
+
+// for loops: i and j are implicitly declared by the loop
+int sum = 0
+for (i = 1..5) {
+    sum = sum + i
+    for (j = 1..i) {
+        sum = sum + j
+    }
+}
+
+// loop bound can be a variable or a function call
+for (k = 1..count) {
+    sum = sum + k
+}
+for (m = 1..len(identity)) {
+    sum = sum + m
+}
+
+// the same loop variable name can be reused by separate loops
+for (i = 0..3) {
+    sum = sum + i
+}
+
+// shadowing: an inner block may redeclare an outer name
+int shadow = 1
+{
+    int shadow = 2
+    shadow = shadow + 1
+}
+shadow = shadow + 1
+
+// reusing a variable that is already declared as the loop counter
+int counter = 0
+for (counter = 1..4) {
+    total = total + counter
+}

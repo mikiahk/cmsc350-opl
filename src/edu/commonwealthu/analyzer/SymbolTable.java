@@ -35,6 +35,10 @@ public class SymbolTable {
         String label() {
             return level == 0 ? "global" : "local (block " + id + ", level " + level + ")";
         }
+
+        String scopeName(){
+            return (level == 0 ? "global" : "local") + " (level " + level + ")";
+        }
     }
 
     enum EventType { DECL, ASSIGN, USE, ERROR }
@@ -69,8 +73,16 @@ public class SymbolTable {
         if (current.parent != null) current = current.parent;
     }
 
-    public void declare(String name, TokenType type, boolean initialized, int[] dims, int line) {
-        Symbol s = new Symbol(name, type, current, initialized, dims);
+    public void declare(String name, TokenType type, boolean initialized, int[] dims, int line){
+        declare(name, type, initialized, dims, line, false);
+    }
+
+    public void declareLoopVar(String name, int line){
+        declare(name, TokenType.INT, true, null, line, true);
+    }
+
+    public void declare(String name, TokenType type, boolean initialized, int[] dims, int line, boolean loopVar) {
+        Symbol s = new Symbol(name, type, current, initialized, dims, loopVar);
         Event e = newEvent(EventType.DECL, name, line);
         e.symbol = s;
         e.duplicate = current.symbols.containsKey(name);
@@ -124,12 +136,12 @@ public class SymbolTable {
     }
 
     public String print() {
-        String[] head = {"Name", "Type", "Scope", "Kind", "Init", "Attributes"};
+        String[] head = {"Name", "Type", "Scope", "Block", "Attributes"};
         List<String[]> rows = new ArrayList<>();
 
         for (Symbol s : symbols) {
             rows.add(new String[]
-                    {s.name, s.typeName(), s.scope.label(), s.kind, s.initializedAtDecl ? "yes" : "no", s.attributes()});
+                    {s.name, s.typeName(), s.scope.scopeName(), String.valueOf(s.scope.id), s.attributes()});
         }
 
         int[] w = new int[head.length];

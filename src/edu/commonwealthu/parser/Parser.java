@@ -334,13 +334,41 @@ public class Parser {
     private ParseTreeNode parseMatInit() throws ParseException {
         ParseTreeNode node = new ParseTreeNode("MAT_INIT");
 
+        lastDims = null;
+
         if (check(TokenType.LBRACKET)) {
+            int start = position;
             node.addChild(parseMatrix());
+            lastDims = measureMatrix(start, position);
         } else {
             node.addChild(parseMatFunc());
         }
 
         return node;
+    }
+
+    private int[] measureMatrix(int from, int to){
+        List<Integer> rowLengths = new ArrayList<>();
+        int count = 0;
+
+        for (int i = from + 1; i < to - 1; i++) { // skip brackets
+            if(tokens.get(i).getType() == TokenType.COMMA) {
+                rowLengths.add(count);
+                count = 0;
+            }else{
+                count++;
+            }
+        }
+        rowLengths.add(count);
+
+        for (int i = 1; i < rowLengths.size(); i++) {
+            if(!rowLengths.get(i).equals(rowLengths.get(0))){
+                symbols.error("Matrix rows must all have the same number of columns (row 1 has " + rowLengths.get(0) + ", row " + (i + 1) + " has " + rowLengths.get(i) + ")", tokens.get(from).getLine());
+                return null;
+            }
+        }
+
+        return new int[]{rowLengths.size(), rowLengths.get(0)};
     }
 
     private ParseTreeNode parseIntInit() throws ParseException {
@@ -844,17 +872,27 @@ public class Parser {
         node.addChild(parseIntExpr());
         addToken(node, TokenType.RPAREN);
 
-        symbols.assign(loopVar.getSource(), loopVar.getLine());
-        node.addChild(parseBlock());
+        // reuse variable or implicitly declare in scope
+        boolean implicit = symbols.lookup(loopVar.getSource()) == null;
+        if(!implicit){
+            symbols.assign(loopVar.getSource(), loopVar.getLine());
+        }
+        node.addChild(parseBlock(implicit ? loopVar : null));
 
         return node;
     }
 
     private ParseTreeNode parseBlock() throws ParseException {
+        return parseBlock(null);
+    }
+
+    private ParseTreeNode parseBlock(Token implicitLoopVar) throws ParseException {
         ParseTreeNode node = new ParseTreeNode("BLOCK");
 
         addToken(node, TokenType.LBRACE);
         symbols.enterScope();
+        if (implicitLoopVar != null)
+            symbols.declareLoopVar(implicitLoopVar.getSource(), implicitLoopVar.getLine());
         node.addChild(parseStmtList());
         addToken(node, TokenType.RBRACE);
         symbols.exitScope();
